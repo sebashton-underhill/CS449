@@ -9,7 +9,32 @@ public class SolitaireGame {
     }
 
     public void newGame(BoardType type, int size) {
-        board = new Board(type, size);
+
+        if (type == null) {
+            throw new IllegalArgumentException(
+                    "Board type cannot be null."
+            );
+        }
+
+        switch (type) {
+
+            case ENGLISH:
+                board = new EnglishBoard(size);
+                break;
+
+            case HEXAGON:
+                board = new HexagonBoard(size);
+                break;
+
+            case DIAMOND:
+                board = new DiamondBoard(size);
+                break;
+
+            default:
+                throw new IllegalArgumentException(
+                        "Unsupported board type."
+                );
+        }
     }
 
     public Board getBoard() {
@@ -19,7 +44,7 @@ public class SolitaireGame {
     public boolean makeMove(Position from, Position to) {
         return board.makeMove(from, to);
     }
-    
+
     public boolean isGameWon() {
         return board.isGameWon();
     }
@@ -37,7 +62,8 @@ public class SolitaireGame {
     }
 
     public String getRating() {
-        int pegs = board.getPegCount();
+
+        int pegs = getPegCount();
 
         if (pegs == 1) {
             return "Outstanding";

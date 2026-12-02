@@ -1,23 +1,21 @@
 package model;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Random;
-import java.util.Set;
+import java.util.*;
 
-public class Board {
+public abstract class Board {
 
-    private final BoardType type;
-    private final int size;
-    private final Set<Position> validPositions;
-    private final Set<Position> pegs;
+    protected final BoardType type;
+    protected final int size;
 
-    public Board(BoardType type, int size) {
+    protected final Set<Position> validPositions;
+    protected final Set<Position> pegs;
+
+    protected Board(BoardType type, int size) {
+
         if (type == null) {
-            throw new IllegalArgumentException("Board type cannot be null.");
+            throw new IllegalArgumentException(
+                    "Board type cannot be null."
+            );
         }
 
         if (size < 3 || size % 2 == 0) {
@@ -28,10 +26,29 @@ public class Board {
 
         this.type = type;
         this.size = size;
-        this.validPositions = createPositions(type, size);
+
+        this.validPositions = new HashSet<>();
         this.pegs = new HashSet<>();
 
+        createPositions();
         initializeBoard();
+    }
+
+    protected abstract boolean isValidCell(int row, int col);
+
+    private void createPositions() {
+
+        for (int row = 0; row < size; row++) {
+
+            for (int col = 0; col < size; col++) {
+
+                if (isValidCell(row, col)) {
+                    validPositions.add(
+                            new Position(row, col)
+                    );
+                }
+            }
+        }
     }
 
     public BoardType getType() {
@@ -54,73 +71,39 @@ public class Board {
         return pegs.size();
     }
 
-    private Set<Position> createPositions(BoardType type, int size) {
-        Set<Position> positions = new HashSet<>();
-
-        int center = size / 2;
-
-        for (int row = 0; row < size; row++) {
-            for (int col = 0; col < size; col++) {
-
-                boolean valid;
-
-                switch (type) {
-                    case ENGLISH:
-                        valid =
-                                (row >= center - 1 && row <= center + 1)
-                                || (col >= center - 1 && col <= center + 1);
-                        break;
-
-                    case HEXAGON:
-                        int distance = Math.abs(row - center)
-                                + Math.abs(col - center);
-                        valid = distance <= center;
-                        break;
-
-                    case DIAMOND:
-                        valid =
-                                Math.abs(row - center)
-                                + Math.abs(col - center) <= center;
-                        break;
-
-                    default:
-                        valid = false;
-                }
-
-                if (valid) {
-                    positions.add(new Position(row, col));
-                }
-            }
-        }
-
-        return positions;
-    }
-
     public void initializeBoard() {
+
         pegs.clear();
 
-        for (Position position : validPositions) {
-            pegs.add(position);
-        }
+        pegs.addAll(validPositions);
 
-        Position center = new Position(size / 2, size / 2);
+        Position center = new Position(
+                size / 2,
+                size / 2
+        );
+
         pegs.remove(center);
     }
 
     public boolean isValidPosition(Position position) {
-        return validPositions.contains(position);
+
+        return position != null
+                && validPositions.contains(position);
     }
 
     public boolean hasPeg(Position position) {
+
         return pegs.contains(position);
     }
 
     public boolean isValidMove(Position from, Position to) {
+
         if (from == null || to == null) {
             return false;
         }
 
-        if (!isValidPosition(from) || !isValidPosition(to)) {
+        if (!isValidPosition(from)
+                || !isValidPosition(to)) {
             return false;
         }
 
@@ -131,11 +114,20 @@ public class Board {
         int rowDifference = to.row() - from.row();
         int colDifference = to.col() - from.col();
 
-        boolean straightMove =
-                (Math.abs(rowDifference) == 2 && colDifference == 0)
-                || (Math.abs(colDifference) == 2 && rowDifference == 0);
+        // A move must travel exactly two positions
+        // horizontally, vertically, or diagonally.
 
-        if (!straightMove) {
+        boolean validDirection =
+                (Math.abs(rowDifference) == 2
+                        && colDifference == 0)
+                ||
+                (Math.abs(colDifference) == 2
+                        && rowDifference == 0)
+                ||
+                (Math.abs(rowDifference) == 2
+                        && Math.abs(colDifference) == 2);
+
+        if (!validDirection) {
             return false;
         }
 
@@ -144,18 +136,20 @@ public class Board {
                 from.col() + colDifference / 2
         );
 
-        return pegs.contains(middle);
+        return pegs.contains(middle)
+                && isValidPosition(middle);
     }
 
     public boolean makeMove(Position from, Position to) {
+
         if (!isValidMove(from, to)) {
             return false;
         }
 
-        int middleRow = (from.row() + to.row()) / 2;
-        int middleCol = (from.col() + to.col()) / 2;
-
-        Position middle = new Position(middleRow, middleCol);
+        Position middle = new Position(
+                (from.row() + to.row()) / 2,
+                (from.col() + to.col()) / 2
+        );
 
         pegs.remove(from);
         pegs.remove(middle);
@@ -165,17 +159,24 @@ public class Board {
     }
 
     public List<Move> legalMoves() {
+
         List<Move> moves = new ArrayList<>();
 
+        int[][] directions = {
+                {-2, 0},
+                {2, 0},
+                {0, -2},
+                {0, 2},
+                {-2, -2},
+                {-2, 2},
+                {2, -2},
+                {2, 2}
+        };
+
         for (Position from : pegs) {
-            int[][] directions = {
-                    {-2, 0},
-                    {2, 0},
-                    {0, -2},
-                    {0, 2}
-            };
 
             for (int[] direction : directions) {
+
                 Position to = new Position(
                         from.row() + direction[0],
                         from.col() + direction[1]
@@ -195,33 +196,48 @@ public class Board {
     }
 
     public boolean isGameLost() {
-        return !isGameWon() && legalMoves().isEmpty();
+
+        return !isGameWon()
+                && legalMoves().isEmpty();
     }
 
     public boolean isGameOver() {
         return isGameWon() || isGameLost();
     }
 
-    /**
-     * Randomizes the board while preserving the current number of pegs.
-     */
     public void randomize(Random random) {
+
+        if (random == null) {
+            throw new IllegalArgumentException(
+                    "Random cannot be null."
+            );
+        }
+
         randomizePegs(random, pegs.size());
     }
 
-    /**
-     * Randomizes the board using the requested number of pegs.
-     */
-    public void randomizePegs(Random random, int pegCount) {
+    public void randomizePegs(
+            Random random,
+            int pegCount
+    ) {
+
         if (random == null) {
-            throw new IllegalArgumentException("Random cannot be null.");
+            throw new IllegalArgumentException(
+                    "Random cannot be null."
+            );
         }
 
-        if (pegCount < 0 || pegCount > validPositions.size()) {
-            throw new IllegalArgumentException("Invalid peg count.");
+        if (pegCount < 0
+                || pegCount > validPositions.size()) {
+
+            throw new IllegalArgumentException(
+                    "Invalid peg count."
+            );
         }
 
-        List<Position> positions = new ArrayList<>(validPositions);
+        List<Position> positions =
+                new ArrayList<>(validPositions);
+
         Collections.shuffle(positions, random);
 
         pegs.clear();
@@ -231,18 +247,25 @@ public class Board {
         }
     }
 
-    /**
-     * Replaces the current peg arrangement.
-     * Used when loading a recorded game.
-     */
     public void setPegs(Collection<Position> newPegs) {
+
         if (newPegs == null) {
-            throw new IllegalArgumentException("Peg collection cannot be null.");
+            throw new IllegalArgumentException(
+                    "Peg collection cannot be null."
+            );
         }
 
-        if (!validPositions.containsAll(newPegs)) {
+        if (newPegs.size() > validPositions.size()
+                || !validPositions.containsAll(newPegs)) {
+
             throw new IllegalArgumentException(
-                    "Peg collection contains invalid positions."
+                    "Invalid peg positions."
+            );
+        }
+
+        if (newPegs.contains(null)) {
+            throw new IllegalArgumentException(
+                    "Peg positions cannot contain null."
             );
         }
 

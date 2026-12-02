@@ -1,12 +1,13 @@
+
 package model;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.HashSet;
 
 public class GameReplay {
 
@@ -24,51 +25,71 @@ public class GameReplay {
         this.currentEvent = 0;
     }
 
-    public static GameReplay load(Path file) throws IOException {
+    public static GameReplay load(Path file)
+            throws IOException {
+
         if (file == null) {
-            throw new IllegalArgumentException("File cannot be null.");
+            throw new IllegalArgumentException(
+                    "File cannot be null."
+            );
         }
 
         List<String> lines = Files.readAllLines(file);
 
         BoardType boardType = null;
         int boardSize = 0;
-        GameMode gameMode = GameMode.MANUAL;
-        Set<Position> initialPegs = new HashSet<>();
 
+        Set<Position> initialPegs = null;
         List<String> events = new ArrayList<>();
 
         for (String line : lines) {
+
             if (line.startsWith("BOARD=")) {
+
                 boardType = BoardType.valueOf(
-                        line.substring("BOARD=".length())
+                        line.substring(6)
                 );
+
             } else if (line.startsWith("SIZE=")) {
+
                 boardSize = Integer.parseInt(
-                        line.substring("SIZE=".length())
+                        line.substring(5)
                 );
-            } else if (line.startsWith("MODE=")) {
-                gameMode = GameMode.valueOf(
-                        line.substring("MODE=".length())
-                );
+
             } else if (line.startsWith("INITIAL=")) {
+
                 initialPegs = decodePositions(
-                        line.substring("INITIAL=".length())
+                        line.substring(8)
                 );
+
             } else if (line.startsWith("MOVE=")
                     || line.startsWith("RANDOMIZE=")) {
+
                 events.add(line);
             }
         }
 
-        if (boardType == null || boardSize == 0) {
-            throw new IOException("Invalid recording file.");
+        if (boardType == null
+                || boardSize < 3
+                || boardSize % 2 == 0
+                || initialPegs == null) {
+
+            throw new IOException(
+                    "Invalid recording file."
+            );
         }
 
         SolitaireGame game =
                 new SolitaireGame(boardType, boardSize);
 
-        game.getBoard().setPegs(initialPegs);
+        try {
+            game.getBoard().setPegs(initialPegs);
+        } catch (IllegalArgumentException exception) {
+            throw new IOException(
+                    "Invalid initial board state.",
+                    exception
+            );
+        }
 
         return new GameReplay(game, events);
     }
@@ -77,7 +98,9 @@ public class GameReplay {
         return game;
     }
 
+    // Applies exactly one recorded event.
     public boolean step() {
+
         if (currentEvent >= events.size()) {
             return false;
         }
@@ -85,8 +108,11 @@ public class GameReplay {
         String event = events.get(currentEvent);
 
         if (event.startsWith("MOVE=")) {
+
             replayMove(event);
+
         } else if (event.startsWith("RANDOMIZE=")) {
+
             replayRandomization(event);
         }
 
@@ -96,70 +122,87 @@ public class GameReplay {
     }
 
     public void replayAll() {
+
         while (step()) {
-            // Continue until every event has been replayed.
+            // Replay all remaining events.
         }
     }
 
-    private void replayMove(String event) {
-        String moveData = event.substring("MOVE=".length());
+    public boolean hasMoreEvents() {
+        return currentEvent < events.size();
+    }
 
-        String[] positions = moveData.split(";");
+    private void replayMove(String event) {
+
+        String data = event.substring(5);
+        String[] positions = data.split(";");
 
         if (positions.length != 2) {
             throw new IllegalArgumentException(
-                    "Invalid move in recording."
+                    "Invalid recorded move."
             );
         }
 
         Position from = decodePosition(positions[0]);
         Position to = decodePosition(positions[1]);
 
-        boolean successful = game.makeMove(from, to);
-
-        if (!successful) {
+        if (!game.makeMove(from, to)) {
             throw new IllegalStateException(
-                    "Recorded move is not valid: " + event
+                    "Recorded move is invalid: " + event
             );
         }
     }
 
     private void replayRandomization(String event) {
-        String pegData = event.substring("RANDOMIZE=".length());
 
-        Set<Position> positions = decodePositions(pegData);
+        Set<Position> positions = decodePositions(
+                event.substring("RANDOMIZE=".length())
+        );
 
         game.getBoard().setPegs(positions);
     }
 
-    private static Set<Position> decodePositions(String data) {
+    private static Set<Position> decodePositions(
+            String data
+    ) {
+
         Set<Position> positions = new HashSet<>();
 
         if (data == null || data.isEmpty()) {
             return positions;
         }
 
-        String[] encodedPositions = data.split("\\|");
+        String[] values = data.split("\\|");
 
-        for (String encodedPosition : encodedPositions) {
-            positions.add(decodePosition(encodedPosition));
+        for (String value : values) {
+
+            Position position = decodePosition(value);
+
+            if (!positions.add(position)) {
+                throw new IllegalArgumentException(
+                        "Duplicate peg position."
+                );
+            }
         }
 
         return positions;
     }
 
-    private static Position decodePosition(String encodedPosition) {
-        String[] coordinates = encodedPosition.split(",");
+    private static Position decodePosition(
+            String encoded
+    ) {
+
+        String[] coordinates = encoded.split(",");
 
         if (coordinates.length != 2) {
             throw new IllegalArgumentException(
-                    "Invalid position: " + encodedPosition
+                    "Invalid position: " + encoded
             );
         }
 
-        int row = Integer.parseInt(coordinates[0]);
-        int col = Integer.parseInt(coordinates[1]);
-
-        return new Position(row, col);
+        return new Position(
+                Integer.parseInt(coordinates[0]),
+                Integer.parseInt(coordinates[1])
+        );
     }
 }

@@ -1,3 +1,4 @@
+
 package model;
 
 import java.io.IOException;
@@ -15,7 +16,11 @@ public class GameRecorder {
 
     private final List<String> events = new ArrayList<>();
 
-    public GameRecorder(SolitaireGame game, GameMode gameMode) {
+    public GameRecorder(
+            SolitaireGame game,
+            GameMode gameMode
+    ) {
+
         if (game == null || gameMode == null) {
             throw new IllegalArgumentException(
                     "Game and game mode cannot be null."
@@ -30,14 +35,19 @@ public class GameRecorder {
         events.add("SIZE=" + boardSize);
         events.add("MODE=" + gameMode);
 
-        events.add("INITIAL=" + encodePositions(
-                game.getBoard().getPegs()
-        ));
+        events.add(
+                "INITIAL=" + encodePositions(
+                        game.getBoard().getPegs()
+                )
+        );
     }
 
     public void recordMove(Move move) {
+
         if (move == null) {
-            throw new IllegalArgumentException("Move cannot be null.");
+            throw new IllegalArgumentException(
+                    "Move cannot be null."
+            );
         }
 
         events.add(
@@ -48,39 +58,54 @@ public class GameRecorder {
         );
     }
 
-    public void recordRandomization(Collection<Position> pegs) {
+    public void recordRandomization(
+            Collection<Position> pegs
+    ) {
+
         if (pegs == null) {
             throw new IllegalArgumentException(
                     "Peg collection cannot be null."
             );
         }
 
-        events.add("RANDOMIZE=" + encodePositions(pegs));
+        events.add(
+                "RANDOMIZE=" + encodePositions(pegs)
+        );
     }
 
     public void save(Path file) throws IOException {
+
         if (file == null) {
-            throw new IllegalArgumentException("File cannot be null.");
+            throw new IllegalArgumentException(
+                    "File cannot be null."
+            );
         }
 
         Files.write(file, events);
     }
 
-    private String encodePositions(Collection<Position> positions) {
+    private String encodePositions(
+            Collection<Position> positions
+    ) {
+
         StringBuilder result = new StringBuilder();
 
         for (Position position : positions) {
+
             if (result.length() > 0) {
                 result.append("|");
             }
 
-            result.append(encodePosition(position));
+            result.append(
+                    encodePosition(position)
+            );
         }
 
         return result.toString();
     }
 
     private String encodePosition(Position position) {
+
         return position.row() + "," + position.col();
     }
 }
